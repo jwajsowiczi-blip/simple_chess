@@ -32,7 +32,6 @@ def validate_move(move):
     except ValueError:
         return False
 
-
 def draw_board():
     for row in range(8):
         for col in range(8):
@@ -50,6 +49,23 @@ def draw_board():
                 (SQUARE_SIZE * col, SQUARE_SIZE * row, SQUARE_SIZE, SQUARE_SIZE),
             )
 
+def draw_piece(piece, center, label=None):
+    cache = getattr(draw_piece, "_cache", None)
+    if cache is None:
+        cache = {}
+        draw_piece._cache = cache
+
+    color_prefix = "w" if piece.color == chess.WHITE else "b"
+    filename = f"{color_prefix}{piece.symbol().lower()}.png"
+    image = cache.get(filename)
+    if image is None:
+        image = pygame.image.load(f"bases/{filename}").convert_alpha()
+        image = pygame.transform.smoothscale(image, (SQUARE_SIZE, SQUARE_SIZE))
+        cache[filename] = image
+
+    rect = image.get_rect(center=center)
+    screen.blit(image, rect)
+
 
 def draw_pieces():
     for square in chess.SQUARES:
@@ -58,16 +74,9 @@ def draw_pieces():
             col = chess.square_file(square)
             row = 7 - chess.square_rank(square)
 
-            text_color = (255, 255, 255) if piece.color == chess.WHITE else (20, 20, 20)
-            symbol = piece.symbol().upper()
-
-            text_surface = PIECE_FONT.render(symbol, True, text_color)
-
             center_x = col * SQUARE_SIZE + SQUARE_SIZE // 2
             center_y = row * SQUARE_SIZE + SQUARE_SIZE // 2
-            text_rect = text_surface.get_rect(center=(center_x, center_y))
-
-            screen.blit(text_surface, text_rect)
+            draw_piece(piece, (center_x, center_y))
 
 
 def pixel_to_square(pos):
@@ -96,7 +105,6 @@ def promotion(selected_square, clicked_square):
 
     piece = board.piece_at(selected_square)
     color = piece.color if piece is not None else board.turn
-    text_color = (255, 255, 255) if color == chess.WHITE else (20, 20, 20)
 
     while True:
         draw_board()
@@ -110,10 +118,8 @@ def promotion(selected_square, clicked_square):
             pygame.draw.rect(screen, LIGHT_SQUARE, rect)
             pygame.draw.rect(screen, (30, 30, 30), rect, 3)
 
-            label = PROMOTION_LABELS[piece_type]
-            text_surface = PIECE_FONT.render(label, True, text_color)
-            text_rect = text_surface.get_rect(center=rect.center)
-            screen.blit(text_surface, text_rect)
+            preview_piece = chess.Piece(piece_type, color)
+            draw_piece(preview_piece, rect.center, label=PROMOTION_LABELS[piece_type])
 
         pygame.display.flip()
 
@@ -127,6 +133,7 @@ def promotion(selected_square, clicked_square):
                         return piece_type
                 return None
 
+
 def get_game_over_message(board):
     if board.is_checkmate():
         winner = "Black" if board.turn == chess.WHITE else "White"
@@ -138,6 +145,7 @@ def get_game_over_message(board):
     if board.can_claim_draw():
         return "Draw available / Draw."
     return None
+
 
 pygame.init()
 pygame.font.init()
@@ -173,7 +181,7 @@ while running:
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             if board.is_game_over():
                 continue
-            
+
             clicked_square = pixel_to_square(event.pos)
             if clicked_square is None:
                 continue
